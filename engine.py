@@ -203,7 +203,7 @@ def apply_action(g, d):
         if p["hints"] < 1 or g["hint"]:
             raise RuleError("沒有提示卡，或這題已用過提示")
         p["hints"] -= 1
-        g["hint"] = g["q"][1]["hint"] or "（這題沒有提示）"
+        g["hint"] = g["q"][1].get("hint") or "（這題沒有提示）"
         ev.append(E("note", f"💡 {p['name']} 使用提示卡"))
     elif t == "pick" and ph == "pick":
         j = d.get("target")
