@@ -28,9 +28,11 @@ function renderMid(S, mid) {
 export function renderSide(S, busy) {
   const cp = S.players[S.cur], d = busy ? 'disabled' : '';
   renderTimer(S);
-  $('pl').innerHTML = S.players.map((p, i) => `<div class="pr ${i === S.cur && !S.over ? 'on' : ''}" id="p${i}"><span class="dot" style="background:${COL[i]}">${i + 1}</span><b>${esc(p.name)}</b> ${p.score} 分<small>第${p.laps}圈・💡提示卡 ${p.hints}・第${p.pos}格${p.skip ? '・暫停' : ''}${p.extra ? '・下回合擲兩次' : ''}${p.block ? '・被禁止抽題' : ''}</small><em>${esc(p.why)}</em></div>`).join('');
+  $('pl').innerHTML = S.players.map((p, i) => `<div class="pr ${i === S.cur && !S.over ? 'on' : ''}" id="p${i}" style="--pc:${COL[i]}"><span class="dot" style="background:${COL[i]}">${i + 1}</span><b>${esc(p.name)}</b> <span class="sc">${p.score} 分</span><small>第${p.laps}圈・💡提示卡 ${p.hints}・第${p.pos}格${p.skip ? '・暫停' : ''}${p.extra ? '・下回合擲兩次' : ''}${p.block ? '・被禁止抽題' : ''}</small><em>${esc(p.why)}</em></div>`).join('');
+  const hud = $('hud');   // 3D 畫面左上以外的固定提示:輪到誰、還可擲幾次
+  if (hud) hud.innerHTML = S.over ? '🏁 遊戲結束' : `<span class="hd" style="background:${COL[S.cur]}">${S.cur + 1}</span>輪到 ${esc(cp.name)}・還可擲 ${S.rolls} 次`;
   let h = '';
-  if (S.over) h = `<div class="card">${S.winners.length > 1 ? '🤝 平手：' + S.winners.map(i => esc(S.players[i].name)).join('、') : '🏆 優勝：' + esc(S.players[S.winners[0]].name)}</div>` + S.ranking.map((i, k) => `<div>第 ${k + 1} 名　${esc(S.players[i].name)}　${S.players[i].score} 分（繞行 ${S.players[i].laps} 圈）</div>`).join('') + `<button data-a="restart">重新開局</button>`;
+  if (S.over) h = `<div class="card">${S.winners.length > 1 ? '🤝 平手：' + S.winners.map(i => esc(S.players[i].name)).join('、') : '🏆 優勝：' + esc(S.players[S.winners[0]].name)}</div>` + S.ranking.map((i, k) => `<div class="rk"><span>${['🥇', '🥈', '🥉', '4️⃣'][k] || k + 1}</span><b>${esc(S.players[i].name)}</b><em>${S.players[i].score} 分（繞行 ${S.players[i].laps} 圈）</em></div>`).join('') + `<button data-a="restart">重新開局</button>`;
   else if (S.phase === 'roll') h = `<div>輪到 <b>${esc(cp.name)}</b>（本回合還可擲 ${S.rolls} 次）</div><button data-a="roll" ${d}>🎲 擲骰子</button><button class="g" data-a="end" ${d}>結束並結算</button>`;
   else if (S.phase === 'answer') h = `<div class="card question">📝 ${esc(S.question)}</div><div>${esc(cp.name)} 作答中</div><div>${S.hint ? '💡 ' + esc(S.hint) : ''}</div><input id="an" placeholder="輸入答案後按 Enter" autocomplete="off" ${d}><button data-a="answer" ${d}>送出答案</button><button class="g" data-a="hint" ${d || (cp.hints < 1 || S.hint ? 'disabled' : '')}>💡 使用提示卡（剩 ${cp.hints}）</button>`;
   else if (S.phase === 'pick') h = `<div>${esc(cp.name)} 請指定要停止抽題一次的對手</div>` + S.players.map((p, i) => i === S.cur ? '' : `<button data-a="pick" data-t="${i}" ${d}>${esc(p.name)}</button>`).join('');

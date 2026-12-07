@@ -29,11 +29,12 @@ function summarize(events) {
 }
 async function act(body) {
   if (busy || !S) return; busy = true; if (W) W.busy = true; renderSide(S, true);
-  const [ok, j] = await api.action({ ...body, ver: S.ver });
-  let pend = [];
+  let ok, j, pend = [];
+  try { [ok, j] = await api.action({ ...body, ver: S.ver }); }
+  catch (e) { ok = false; j = { error: '連線失敗，請稍後再試' }; }   // 網路錯誤時一定要解除鎖定
   if (ok) { showError(''); summarize(j.events); renderLog(logs); if (D) { try { pend = await D.play(j.events, j.state); } catch (e) { console.error('演出錯誤,直接套用最新狀態', e); } } }
   else showError(j.error || '操作失敗');
-  if (j.state) { S = j.state; t0 = Date.now(); }
+  if (j && j.state) { S = j.state; t0 = Date.now(); }
   busy = false; draw(); pops(pend);
 }
 async function start(cfg) {

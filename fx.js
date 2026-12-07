@@ -1,8 +1,8 @@
 // V3.0:動畫與互動演出。依伺服器回傳的事件順序逐一播放;結果一律以伺服器狀態為準(播完後由 main 套用)。
 import * as THREE from 'three';
 const $ = id => document.getElementById(id);
-const EMO = [['汽車', '🚗'], ['飛', '🛫'], ['熱狗', '🌭'], ['披薩', '🍕'], ['咖啡', '☕'], ['手機', '📱'], ['電話', '☎️'], ['郵筒', '📮'], ['書', '📖'], ['球', '⚾'],
-  ['台球', '🎱'], ['乒乓', '🏓'], ['狗', '🐕'], ['羊', '🐑'], ['熊', '🐻'], ['魚', '🐟'], ['雞', '🐔'], ['鴨', '🦆'], ['貓', '🐱'], ['蛙', '🐸'], ['老鼠', '🐭'], ['鱷', '🐊'],
+const EMO = [['汽車', '🚗'], ['飛', '🛫'], ['熱狗', '🌭'], ['披薩', '🍕'], ['咖啡', '☕'], ['手機', '📱'], ['電話', '☎️'], ['郵筒', '📮'], ['書', '📖'], ['台球', '🎱'], ['乒乓', '🏓'], ['球', '⚾'],
+  ['狗', '🐕'], ['羊', '🐑'], ['熊', '🐻'], ['魚', '🐟'], ['雞', '🐔'], ['鴨', '🦆'], ['貓', '🐱'], ['蛙', '🐸'], ['老鼠', '🐭'], ['鱷', '🐊'],
   ['狼', '🐺'], ['狐', '🦊'], ['猴', '🐒'], ['象', '🐘'], ['麻雀', '🐦'], ['龍', '🐉'], ['蒜', '🧄'], ['蛋', '🥚'], ['蘋果', '🍎'], ['蕃茄', '🍅'], ['橘', '🍊'], ['西瓜', '🍉'],
   ['楊桃', '⭐'], ['星', '⭐'], ['海', '🌊'], ['水', '💧'], ['火', '🔥'], ['颱風', '🌀'], ['樹', '🌳'], ['花', '🌸'], ['鯊', '🦈'], ['蛤蜊', '🦪'], ['麵', '🍜'], ['歌', '🎵'], ['錢', '💰']];
 const emojiFor = t => (EMO.find(([k]) => t.includes(k)) || [0, '❓'])[1];
@@ -48,8 +48,10 @@ export function createDirector(W) {
     m.emissive.set(who >= 0 ? W.COL[who] : 0x000000); m.emissiveIntensity = who >= 0 ? .55 : 0; }); }
   async function hopTo(pid, i) {
     const f = frogs()[pid]; f.userData.moving = true; const a = f.position.clone(), b = W.frogPos(pid, i);
+    const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 1e-4) f.rotation.y = Math.atan2(dx, dz);   // 青蛙面向前進方向
     await tween(190, k => { f.position.lerpVectors(a, b, k); f.position.y += Math.sin(Math.PI * k) * .4; f.scale.set(1, 1 + Math.sin(Math.PI * k) * .15, 1); });
     f.userData.at = i; f.userData.moving = false; f.scale.set(1, 1, 1); repaint();
+    if (!skipping) { W.pulse(b, W.COL[pid]); W.burst(b, W.COL[pid], 8); }   // 落地:水波與火花
   }
 
   // ── 骰子:從畫面右下丟出、滾動彈跳、停下發光,骰面朝上
@@ -103,7 +105,8 @@ export function createDirector(W) {
     W.home();                                                                                                      // 作答時鏡頭停止移動
   }
   async function answerEvent(e) {
-    const q = $('qfx'); q.className = ''; const s = sign(e.ok); await wait(750);
+    const q = $('qfx'); q.className = ''; const s = sign(e.ok); if (e.ok && !skipping) { const fp = W.frogPos(W.S.cur, frogs()[W.S.cur].userData.at); W.burst(fp, '#ffe66d', 36); W.pulse(fp, '#ffe66d'); }
+    await wait(750);
     await cardAway(e.ok ? W.frogPos(W.S.cur, frogs()[W.S.cur].userData.at) : W.deck.q[e.tile].position); await s;      // 答對收走、答錯放回該格底部
     W.home();
   }
