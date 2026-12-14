@@ -4,10 +4,13 @@ import time
 
 from questions import load_questions
 
-N, LAP_BONUS, QUESTION_SCORE = 34, 5, 1
+N, LAP_BONUS = 34, 5
+SCORE_NO_HINT, SCORE_HINT = 2, 1      # 未使用提示答對 +2,使用提示答對 +1
+ANSWER_SECONDS, READY_FALLBACK = 30, 20   # 每題 30 秒;若前端一直沒回報「開始計時」,多給 20 秒後由伺服器自動判定
+DEAL_TIME, DEAL_ALL = 75, 40          # 每局從題庫隨機發出的題數(時間制 / 題庫抽完制)
 CHANCE_TILES, FATE_TILES = {4, 12, 21, 29}, {8, 16, 25, 31}
 CHANCE_CARDS = ([("天降好運：直接 +2 分", "score", 2)] * 2 + [("雙倍擲骰：下一回合可擲兩次骰子", "extra", 1)] * 2
-                + [("妨礙對手：指定一位對手停止抽題一次", "block", 1)] * 2 + [("貴人相助：獲得 1 張提示卡", "hint", 1)])
+                + [("妨礙對手：指定一位對手停止抽題一次", "block", 1)] * 2 + [("貴人相助：直接 +1 分", "score", 1)])
 FATE_CARDS = ([("倒楣！扣 2 分", "score", -2)] * 2 + [("後退 3 格", "back", 3)] * 2 + [("暫停一回合", "skip", 1)] * 2
               + [("逆轉命運：+3 分", "score", 3), ("幸運之門：直接前進到起點，領 +5 繞行獎勵", "start", 0)])
 
@@ -44,11 +47,13 @@ def new_game(names, mode="time", minutes=20, seed=None, dice=None, questions=Non
     decks = {i: [] for i in qt}
     qs = [dict(q) for q in (questions if questions is not None else load_questions())]
     r.shuffle(qs)
+    qs = qs[:DEAL_TIME if mode == "time" else DEAL_ALL]      # 每局隨機抽一批題,每次玩到的題目都不同
     for k, q in enumerate(qs):
         decks[qt[k % len(qt)]].append(q)
     g = dict(r=r, dice=list(dice or []), decks=decks, ch=[], fa=[], cur=0, rolls=0, phase="roll", q=None, hint=None,
-             ver=1, over=False, mode=mode, deadline=time.time() + minutes * 60 if mode == "time" else None,
-             P=[dict(name=n, score=0, pos=0, laps=0, skip=0, extra=0, block=0, hints=1, why="") for n in names])
+             hint_used=False, qdl=None, qsafe=None, ver=1, over=False, mode=mode,
+             deadline=time.time() + minutes * 60 if mode == "time" else None,
+             P=[dict(name=n, score=0, pos=0, laps=0, skip=0, extra=0, block=0, owe=0, why="") for n in names])
     ev = []
     _begin(g, ev)
     return g, ev
@@ -56,11 +61,17 @@ def new_game(names, mode="time", minutes=20, seed=None, dice=None, questions=Non
 
 def public_state(g):
     """對外狀態:不含任何答案;題目文字只在作答階段提供。"""
+    now = time.time()
+    ans = g["phase"] == "answer" and g["q"]
+    dl = (g["qdl"] or g["qsafe"]) if ans else None
     s = dict(ver=g["ver"], phase=g["phase"], cur=g["cur"], rolls=g["rolls"], over=g["over"], mode=g["mode"],
-             left=None if g["deadline"] is None else max(0, int(g["deadline"] - time.time())),
+             left=None if g["deadline"] is None else max(0, int(g["deadline"] - now)),
              players=g["P"], kinds=[kind(i) for i in range(N)], remaining=sum(len(d) for d in g["decks"].values()),
              counts=[len(g["decks"].get(i, [])) for i in range(N)],
-             question=g["q"][1]["text"] if g["phase"] == "answer" and g["q"] else None, hint=g["hint"])
+             question=g["q"][1]["text"] if ans else None, qcat=g["q"][1].get("cat", "") if ans else "",
+             hint=g["hint"], hint_used=g["hint_used"] if ans else False,
+             qtotal=ANSWER_SECONDS, qstarted=bool(ans and g["qdl"]),
+             qleft=round(max(0.0, dl - now), 1) if ans and g["qdl"] else None)
     if g["over"]:
         top = max(p["score"] for p in g["P"])
         s["ranking"] = sorted(range(len(g["P"])), key=lambda i: -g["P"][i]["score"])
@@ -109,6 +120,19 @@ def _after_tile(g, ev):
         _begin(g, ev)
 
 
+def _lap_bonus(g, ev, i, why):
+    """經過/停在起點的 +5。若玩家先前「倒退越過起點」還沒再前進回來,重新通過起點不重複加分。"""
+    p = g["P"][i]
+    if p["owe"] > 0:
+        p["owe"] -= 1
+        ev.append(E("note", f"↩️ {p['name']} 之前倒退越過起點，這次重新通過起點不再加 5 分"))
+        return False
+    p["laps"] += 1
+    ev.append(E("lap", f"🎉 {p['name']} 繞行完一圈"))
+    _add(g, ev, i, LAP_BONUS, why)
+    return True
+
+
 def _card(g, ev, k):
     i = g["cur"]
     p = g["P"][i]
@@ -122,18 +146,18 @@ def _card(g, ev, k):
         _add(g, ev, i, v, txt)
     elif fx == "extra":
         p["extra"] += 1
-    elif fx == "hint":
-        p["hints"] += v
     elif fx == "skip":
         p["skip"] += v
-    elif fx == "back":  # 後退不扣圈、不給獎勵、不觸發落點
+    elif fx == "back":  # 後退:不扣圈、不給獎勵、不觸發落點;若倒退越過起點,記下「欠」一次,之後重新通過起點不再加 5 分
+        if p["pos"] - v < 0:
+            p["owe"] += 1
         path = [(p["pos"] - s) % N for s in range(1, v + 1)]
         p["pos"] = path[-1]
         ev.append(E("move", f"{p['name']} 後退 {v} 格，來到第 {p['pos']} 格", pid=i, path=path))
     elif fx == "start":
-        p["pos"], p["laps"] = 0, p["laps"] + 1
+        p["pos"] = 0
         ev.append(E("move", f"{p['name']} 直接前進到起點", pid=i, path=[0]))
-        _add(g, ev, i, LAP_BONUS, "直接前進到起點 +5")
+        _lap_bonus(g, ev, i, "直接前進到起點 +5")
     elif fx == "block":
         if len(g["P"]) > 1:
             g["phase"] = "pick"
@@ -142,22 +166,37 @@ def _card(g, ev, k):
     _after_tile(g, ev)
 
 
+def _draw_question(g, pos):
+    """從該格抽一題;該格沒題了就從題數最多的另一格補一張(修正「走到題目格卻沒有反應」)。"""
+    dk = g["decks"][pos]
+    if not dk:
+        donors = [k for k, d in g["decks"].items() if k != pos and d]
+        if not donors:
+            return None, False
+        src = g["decks"][max(donors, key=lambda k: len(g["decks"][k]))]
+        dk.append(src.pop(g["r"].randrange(len(src))))
+        return dk.pop(g["r"].randrange(len(dk))), True
+    return dk.pop(g["r"].randrange(len(dk))), False
+
+
 def _land(g, ev):
     i = g["cur"]
     p = g["P"][i]
     k = kind(p["pos"])
     if k == "question":
-        dk = g["decks"][p["pos"]]
-        if not dk:
-            ev.append(E("note", "這格的題目卡已被拿完，直接跳過"))
-            return _after_tile(g, ev)
         if p["block"] > 0:
             p["block"] -= 1
             ev.append(E("note", f"🚫 {p['name']} 被禁止抽題一次，跳過本格"))
             return _after_tile(g, ev)
-        q = dk.pop(g["r"].randrange(len(dk)))
-        g["q"], g["hint"], g["phase"] = (p["pos"], q), None, "answer"
-        ev.append(E("question", f"📝 {q['text']}", tile=p["pos"], text=q["text"]))
+        q, refilled = _draw_question(g, p["pos"])
+        if q is None:
+            ev.append(E("note", "題庫已經沒有題目了"))
+            return _after_tile(g, ev)
+        if refilled:
+            ev.append(E("note", "📚 這格的題目卡用完了，從其他格補上一張新題"))
+        g["q"], g["hint"], g["hint_used"], g["phase"] = (p["pos"], q), None, False, "answer"
+        g["qdl"], g["qsafe"] = None, time.time() + ANSWER_SECONDS + READY_FALLBACK   # 計時從前端「卡牌演出結束」才開始
+        ev.append(E("question", f"📝 {q['text']}", tile=p["pos"], text=q["text"], cat=q.get("cat", "")))
     elif k == "start":
         ev.append(E("note", "🏁 停在起點"))
         _after_tile(g, ev)
@@ -173,11 +212,38 @@ def _roll(g, ev):
     ev.append(E("roll", f"🎲 {p['name']} 擲出 {d} 點", pid=i, d=d))
     ev.append(E("move", f"{p['name']} 前進 {d} 格，來到第 {path[-1]} 格", pid=i, path=path))
     p["pos"] = path[-1]
-    if 0 in path:  # 經過或停在起點即 +5,每跨越一次算一圈
-        p["laps"] += 1
-        ev.append(E("lap", f"🎉 {p['name']} 繞行完一圈"))
-        _add(g, ev, i, LAP_BONUS, "繞行一圈 +5")
+    if 0 in path:  # 經過或停在起點即 +5(倒退越過起點後第一次重新通過不加)
+        _lap_bonus(g, ev, i, "繞行一圈 +5")
     _land(g, ev)
+
+
+def _close_question(g):
+    g["q"], g["hint"], g["hint_used"], g["qdl"], g["qsafe"] = None, None, False, None, None
+
+
+def _wrong(g, ev, timeout=False):
+    pos, q = g["q"]
+    p = g["P"][g["cur"]]
+    g["decks"][pos].append(q)
+    p["why"] = "時間到 不扣分" if timeout else "答錯 不扣分"
+    msg = "⏰ 時間到！不扣分，題目卡放回該格底部" if timeout else "❌ 回答錯誤，不扣分，題目卡放回該格底部"
+    ev.append(E("answer", msg, ok=False, tile=pos, timeout=timeout))
+    _close_question(g)
+    _after_tile(g, ev)
+
+
+def _expired(g, slack=0.0):
+    return g["phase"] == "answer" and g["q"] is not None and time.time() >= (g["qdl"] or g["qsafe"]) + slack
+
+
+def tick(g):
+    """作答超過 30 秒就判定時間到(視同答錯、不扣分)。由 app 在每次輪詢 / 前端倒數歸零時呼叫;有變動才會 ver+1。"""
+    if g["over"] or not _expired(g):
+        return []
+    ev = []
+    _wrong(g, ev, timeout=True)
+    g["ver"] += 1
+    return ev
 
 
 def apply_action(g, d):
@@ -186,25 +252,33 @@ def apply_action(g, d):
         raise RuleError("畫面狀態已過時，已為你同步", 409)
     t, ph, ev = d.get("type"), g["phase"], []
     p = g["P"][g["cur"]]
+    if t == "tick":
+        return tick(g)                       # 沒到時間就什麼都不做(狀態不變、不增加 ver)
+    if t == "ready" and ph == "answer":      # 前端卡牌演出結束,開始 30 秒倒數;不增加 ver
+        if g["qdl"] is None:
+            g["qdl"] = time.time() + ANSWER_SECONDS
+        return []
     if t == "roll" and ph == "roll":
         _roll(g, ev)
     elif t == "answer" and ph == "answer":
         pos, q = g["q"]
-        if judge(d.get("answer", ""), q):
+        if _expired(g, 1.0):                 # 超過 30 秒(容許 1 秒網路延遲)
+            _wrong(g, ev, timeout=True)
+        elif judge(d.get("answer", ""), q):
+            n = SCORE_HINT if g["hint_used"] else SCORE_NO_HINT
             ev.append(E("answer", f"✅ 回答正確！答案：{q['answers'][0]}", ok=True, tile=pos))
-            _add(g, ev, g["cur"], QUESTION_SCORE, "答對 +1")
+            _add(g, ev, g["cur"], n, f"答對 +{n}（{'有用提示' if g['hint_used'] else '未用提示'}）")
+            _close_question(g)
+            _after_tile(g, ev)
         else:
-            g["decks"][pos].append(q)
-            p["why"] = "答錯 不扣分"
-            ev.append(E("answer", "❌ 回答錯誤，不扣分，題目卡放回該格底部", ok=False, tile=pos))
-        g["q"] = None
-        _after_tile(g, ev)
+            _wrong(g, ev)
     elif t == "hint" and ph == "answer":
-        if p["hints"] < 1 or g["hint"]:
-            raise RuleError("沒有提示卡，或這題已用過提示")
-        p["hints"] -= 1
-        g["hint"] = g["q"][1].get("hint") or "（這題沒有提示）"
-        ev.append(E("note", f"💡 {p['name']} 使用提示卡"))
+        if g["hint_used"]:
+            raise RuleError("這題已經用過提示了（每題限用一次）")
+        q = g["q"][1]
+        g["hint_used"] = True
+        g["hint"] = q.get("hint") or f"答案有 {len(norm(q['answers'][0]))} 個字"
+        ev.append(E("note", f"💡 {p['name']} 使用提示，這題答對改得 {SCORE_HINT} 分"))
     elif t == "pick" and ph == "pick":
         j = d.get("target")
         if not isinstance(j, int) or isinstance(j, bool) or not 0 <= j < len(g["P"]) or j == g["cur"]:

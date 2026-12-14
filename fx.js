@@ -1,7 +1,8 @@
 // V3.0:動畫與互動演出。依伺服器回傳的事件順序逐一播放;結果一律以伺服器狀態為準(播完後由 main 套用)。
 import * as THREE from 'three';
+import { sfx } from './tense.js';
 const $ = id => document.getElementById(id);
-const EMO = [['汽車', '🚗'], ['飛', '🛫'], ['熱狗', '🌭'], ['披薩', '🍕'], ['咖啡', '☕'], ['手機', '📱'], ['電話', '☎️'], ['郵筒', '📮'], ['書', '📖'], ['台球', '🎱'], ['乒乓', '🏓'], ['球', '⚾'],
+const EMO = [['猜一個字', '🔤'], ['猜一個成語', '🀄'], ['蠟燭', '🕯️'], ['時鐘', '🕐'], ['鐘錶', '🕐'], ['紅綠燈', '🚦'], ['圖書館', '📚'], ['貓頭鷹', '🦉'], ['理髮', '💇'], ['打哈欠', '🥱'], ['蝌蚪', '🐸'], ['荷葉', '🪷'], ['蚊子', '🦟'], ['蒼蠅', '🪰'], ['蝸牛', '🐌'], ['企鵝', '🐧'], ['鳥', '🐦'], ['蟲', '🐛'], ['蛇', '🐍'], ['馬', '🐴'], ['獅', '🦁'], ['雲', '☁️'], ['夢', '💭'], ['影子', '👤'], ['椅', '🪑'], ['冷氣', '❄️'], ['暖', '🔥'], ['汗', '💦'], ['月份', '📅'], ['時間', '⏰'], ['汽車', '🚗'], ['飛', '🛫'], ['熱狗', '🌭'], ['披薩', '🍕'], ['咖啡', '☕'], ['手機', '📱'], ['電話', '☎️'], ['郵筒', '📮'], ['書', '📖'], ['台球', '🎱'], ['乒乓', '🏓'], ['球', '⚾'],
   ['狗', '🐕'], ['羊', '🐑'], ['熊', '🐻'], ['魚', '🐟'], ['雞', '🐔'], ['鴨', '🦆'], ['貓', '🐱'], ['蛙', '🐸'], ['老鼠', '🐭'], ['鱷', '🐊'],
   ['狼', '🐺'], ['狐', '🦊'], ['猴', '🐒'], ['象', '🐘'], ['麻雀', '🐦'], ['龍', '🐉'], ['蒜', '🧄'], ['蛋', '🥚'], ['蘋果', '🍎'], ['蕃茄', '🍅'], ['橘', '🍊'], ['西瓜', '🍉'],
   ['楊桃', '⭐'], ['星', '⭐'], ['海', '🌊'], ['水', '💧'], ['火', '🔥'], ['颱風', '🌀'], ['樹', '🌳'], ['花', '🌸'], ['鯊', '🦈'], ['蛤蜊', '🦪'], ['麵', '🍜'], ['歌', '🎵'], ['錢', '💰']];
@@ -34,11 +35,11 @@ export function createDirector(W) {
 
   // ── 中央大字、答對圈圈、答錯叉叉
   async function banner(text, color, ms = 1500) { const b = $('banner'); b.textContent = text; b.style.setProperty('--bc', color); b.className = ''; void b.offsetWidth; b.className = 'show'; await wait(ms); b.className = ''; }
-  async function sign(ok) {
+  async function sign(ok, timeout) {
     const s = $('sig'), c = ok ? '#2fb36b' : '#e0443e';
     s.style.setProperty('--sc', c);
     s.innerHTML = ok ? `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="${c}" stroke-width="10"/></svg><b>回答正確</b>`
-      : `<svg viewBox="0 0 100 100"><path d="M20 20L80 80M80 20L20 80" stroke="${c}" stroke-width="12" stroke-linecap="round"/></svg><b>回答錯誤</b>`;
+      : `<svg viewBox="0 0 100 100"><path d="M20 20L80 80M80 20L20 80" stroke="${c}" stroke-width="12" stroke-linecap="round"/></svg><b>${timeout ? '時間到' : '回答錯誤'}</b>`;
     s.className = ''; void s.offsetWidth; s.className = (ok ? '' : 'bad ') + 'show'; await wait(1400); s.className = '';
   }
 
@@ -56,7 +57,7 @@ export function createDirector(W) {
 
   // ── 骰子:從畫面右下丟出、滾動彈跳、停下發光,骰面朝上
   async function throwDice(d) {
-    const dr = W.diceRig, dice = W.dice, tg = W.DICE_UP[d]; dr.visible = true; dr.scale.setScalar(1);
+    sfx.roll(); const dr = W.diceRig, dice = W.dice, tg = W.DICE_UP[d]; dr.visible = true; dr.scale.setScalar(1);
     await tween(1300, k => { const u = 1 - k; dice.rotation.set(tg[0] + u * Math.PI * 6, tg[1] + u * Math.PI * 4, tg[2] + u * Math.PI * 5);
       dr.position.set(u * 3.4, -.1 + Math.abs(Math.sin(k * Math.PI * 3.5)) * u * 1.7, -6 - u * 1.2); });
     const mats = Array.isArray(dice.material) ? dice.material : [dice.material];
@@ -105,7 +106,7 @@ export function createDirector(W) {
     W.home();                                                                                                      // 作答時鏡頭停止移動
   }
   async function answerEvent(e) {
-    const q = $('qfx'); q.className = ''; const s = sign(e.ok); if (e.ok && !skipping) { const fp = W.frogPos(W.S.cur, frogs()[W.S.cur].userData.at); W.burst(fp, '#ffe66d', 36); W.pulse(fp, '#ffe66d'); }
+    const q = $('qfx'); q.className = ''; sfx[e.ok ? 'ok' : e.timeout ? 'buzz' : 'bad'](); const s = sign(e.ok, e.timeout); if (e.ok && !skipping) { const fp = W.frogPos(W.S.cur, frogs()[W.S.cur].userData.at); W.burst(fp, '#ffe66d', 36); W.pulse(fp, '#ffe66d'); }
     await wait(750);
     await cardAway(e.ok ? W.frogPos(W.S.cur, frogs()[W.S.cur].userData.at) : W.deck.q[e.tile].position); await s;      // 答對收走、答錯放回該格底部
     W.home();

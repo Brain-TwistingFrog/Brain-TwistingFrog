@@ -10,6 +10,7 @@ export const pad3 = i => new THREE.Vector3(PS[i][1] - 4.5, 0, PS[i][0] - 4);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export function init(stage) {
+  let W_PETALS = [];
   const canvas = document.createElement('canvas'); canvas.id = 'cv'; stage.prepend(canvas);
   const R = new THREE.WebGLRenderer({ canvas, antialias: true }); R.shadowMap.enabled = true; R.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcdeee6); scene.fog = new THREE.Fog(0xcdeee6, 24, 52);
@@ -106,6 +107,44 @@ export function init(stage) {
           p.position.set(Math.cos(a) * .1, .16, Math.sin(a) * .1); p.rotation.set(Math.sin(a) * .7, 0, -Math.cos(a) * .7); fl.add(p); }
         fl.position.set(x, -.05, z); scene.add(fl); } } }
 
+
+  // ── V6 背景強化:更多荷葉與荷花、水草蘆葦、岸石與石燈籠、錦鯉、漂浮與飄落的花瓣(全部程序化建模)
+  const anim = [];                                     // 每幀呼叫的小動畫 (t, dt)
+  const inBoard = (x, z) => Math.abs(x) < 6.3 && Math.abs(z) < 5.5;    // 棋盤範圍內不放景物
+  { let sd = 31; const r3 = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const spot = (minD) => { for (let k = 0; k < 40; k++) { const x = (r3() - .5) * 23, z = (r3() - .5) * 19; if (!inBoard(x, z)) return [x, z]; } return [9.5, -7.5]; };
+    // 更多荷葉(兩種綠色)與荷花(粉、白)
+    for (let i = 0; i < 26; i++) { const [x, z] = spot(); const g = outlined(new THREE.CylinderGeometry(.5 + r3() * .5, .55 + r3() * .4, .07, 24), i % 3 ? 0x74d68f : 0x5fc27d, 1.06); g.position.set(x, -.11, z); g.rotation.y = r3() * 6; scene.add(g);
+      if (i % 4 === 0) { const fl = new THREE.Group(), col = i % 8 === 0 ? 0xffffff : 0xffb3d1;
+        for (let k = 0; k < 8; k++) { const a = k * .785, pt = new THREE.Mesh(new THREE.ConeGeometry(.11, .38, 8), new THREE.MeshToonMaterial({ color: col, gradientMap: gm })); pt.position.set(Math.cos(a) * .12, .17, Math.sin(a) * .12); pt.rotation.set(Math.sin(a) * .8, 0, -Math.cos(a) * .8); fl.add(pt); }
+        const ct = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe08a })); ct.position.y = .15; fl.add(ct); fl.position.set(x, -.04, z); scene.add(fl); } }
+    // 蘆葦叢與香蒲(會隨風輕輕擺動)
+    const reedMat = [0x4fae6a, 0x62c27c, 0x3f9a5c].map(c => new THREE.MeshToonMaterial({ color: c, gradientMap: gm })), cat = new THREE.MeshToonMaterial({ color: 0x8a5a33, gradientMap: gm });
+    for (let i = 0; i < 12; i++) { const [x, z] = spot(), grp = new THREE.Group(); grp.position.set(x, -.15, z);
+      for (let k = 0; k < 7; k++) { const h = 1.1 + r3() * 1.2, st = new THREE.Mesh(new THREE.CylinderGeometry(.015, .03, h, 5), reedMat[k % 3]); st.position.set((r3() - .5) * .35, h / 2, (r3() - .5) * .35); st.rotation.z = (r3() - .5) * .3; grp.add(st);
+        if (k % 3 === 0) { const hd = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .3, 8), cat); hd.position.set(st.position.x + Math.sin(st.rotation.z) * -h / 2, h + .08, st.position.z); hd.rotation.z = st.rotation.z; grp.add(hd); } }
+      scene.add(grp); const ph = r3() * 6; anim.push(t => { grp.rotation.z = Math.sin(t * 1.1 + ph) * .05; grp.rotation.x = Math.cos(t * .9 + ph) * .04; }); }
+    // 岸石與石燈籠(暖色光暈,不另外加光源以免拖慢畫面)
+    for (let i = 0; i < 10; i++) { const [x, z] = spot(), rk = outlined(new THREE.IcosahedronGeometry(.3 + r3() * .35, 0), i % 2 ? 0x9db8b0 : 0xb5c7bd, 1.07); rk.position.set(x, -.05, z); rk.scale.y = .65; rk.rotation.set(r3(), r3() * 6, 0); scene.add(rk); }
+    [[-8.3, -6.6], [8.4, -6.4], [-8.4, 6.2], [8.3, 6.3]].forEach(([x, z], i) => { const L = new THREE.Group(), st = 0xc9d3cf;
+      [[.34, .14, .34, 0], [.12, .55, .12, .35], [.3, .08, .3, .66]].forEach(([w, h, d, y]) => { const b = outlined(new THREE.BoxGeometry(w, h, d), st, 1.08); b.position.y = y; L.add(b); });
+      const box = new THREE.Mesh(new THREE.BoxGeometry(.2, .24, .2), new THREE.MeshBasicMaterial({ color: 0xffd27a })); box.position.y = .86; L.add(box);
+      const roof = outlined(new THREE.ConeGeometry(.3, .24, 4), 0x8aa39b, 1.08); roof.position.y = 1.12; roof.rotation.y = Math.PI / 4; L.add(roof);
+      L.position.set(x, -.02, z); scene.add(L); const hs = halo(new THREE.Vector3(x, .86, z), 0xffc46b, 1.5); anim.push(t => { hs.userData.s = 1.4 + Math.sin(t * 2 + i) * .15; }); });
+    // 錦鯉:繞著棋盤外圍悠游,身體隨游動擺尾
+    [[8.4, 6.7, .16, 0, 0xff8a3d], [7.8, 6.1, -.13, 2.1, 0xfff1e0], [8.8, 7.2, .1, 4, 0xffc23d]].forEach(([rx, rz, sp, ph, col], i) => { const k = new THREE.Group(), bd = outlined(new THREE.SphereGeometry(.2, 14, 10), col, 1.08); bd.scale.set(.8, .45, 2.2); k.add(bd);
+      const tl = outlined(new THREE.ConeGeometry(.14, .42, 4), col, 1.08); tl.rotation.x = -Math.PI / 2; tl.position.z = -.58; tl.scale.set(1, .25, 1); k.add(tl);
+      const spot2 = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), new THREE.MeshToonMaterial({ color: i === 1 ? 0xff6a3d : 0xffffff, gradientMap: gm })); spot2.scale.set(1, .4, 1.6); spot2.position.set(0, .07, .02); k.add(spot2);
+      scene.add(k); anim.push(t => { const a = ph + t * sp, x = Math.cos(a) * rx, z = Math.sin(a) * rz, dx = -Math.sin(a) * rx * Math.sign(sp), dz = Math.cos(a) * rz * Math.sign(sp);
+        k.position.set(x, -.12 + Math.sin(t * 2 + i) * .02, z); k.rotation.y = Math.atan2(dx, dz); tl.rotation.z = Math.sin(t * 6 + i) * .35; }); });
+    // 花瓣:水面上漂浮的粉色花瓣、空中飄落的櫻花瓣
+    const petalTex = (() => { const [c, x] = cv2(32, 32); x.fillStyle = '#ffc2d8'; x.beginPath(); x.ellipse(16, 16, 11, 7, .6, 0, 7); x.fill(); x.fillStyle = '#ff9ec0'; x.beginPath(); x.ellipse(13, 14, 6, 3, .6, 0, 7); x.fill(); return tex(c); })();
+    const mkPetals = (n, y0, y1, size) => { const pos = new Float32Array(n * 3), st = Array.from({ length: n }, () => ({ x: rnd(-11, 11), y: rnd(y0, y1), z: rnd(-9, 9), p: rnd(0, 6.3), v: rnd(.2, .5) }));
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: petalTex, size, transparent: true, depthWrite: false, alphaTest: .05 })); pts.frustumCulled = false; scene.add(pts);
+      return { pts, step: (t, dt) => { for (let i = 0; i < n; i++) { const q = st[i]; q.x += dt * .22 * q.v + Math.sin(t * .7 + q.p) * dt * .25; if (y1 > y0 + .5) { q.y -= dt * q.v * .9; if (q.y < 0) q.y = y1; q.z += Math.cos(t * .6 + q.p) * dt * .3; } if (q.x > 11) q.x = -11; pos.set([q.x, q.y, q.z], i * 3); } g.attributes.position.needsUpdate = true; } }; };
+    const onWater = mkPetals(46, -.16, -.16, .26), falling = mkPetals(34, 0, 5, .3); anim.push(onWater.step, falling.step); W_PETALS = [onWater.pts, falling.pts];
+  }
+
   // 卡堆:機會、命運、25 疊題目卡(依剩餘題數增減)
   function stack(n, w, d, color, y0 = .13) { const g = new THREE.Group(); for (let i = 0; i < n; i++) { const c = outlined(new THREE.BoxGeometry(w, .045, d), color, 1.05);
     c.position.set(rnd(-.02, .02), y0 + i * .05, rnd(-.02, .02)); c.rotation.y = rnd(-.06, .06); g.add(c); } return g; }
@@ -157,6 +196,7 @@ export function init(stage) {
   const look = new THREE.Vector3(0, 0, .2), goal = { p: new THREE.Vector3(), l: new THREE.Vector3(0, 0, .2) };
   const W = { THREE, scene, cam, R, pads, sun, dust, lotus, camSpeed: 5, deck, frogs, dice, diceRig, cardRig, card, setCard, cardTex, bulb, bridgeLamp, look, goal, DICE_UP, pad3, frogPos, COL, KC, S: null, pulse, burst,
     dist: 14, top: false, auto: true, onFrame: [], stage, canvas, busy: false };
+  W.petals = W_PETALS;
   W.home = () => { const d = W.dist; goal.p.set(0, W.top ? d : d * .72, W.top ? .01 : d * .72); goal.l.set(0, 0, .2); };
   W.closeup = pos => { if (!W.auto) return; goal.p.set(pos.x * .6, 4.6, pos.z * .6 + 5.2); goal.l.copy(pos); };
   W.setView = top => { W.top = top; W.home(); };
@@ -200,7 +240,7 @@ export function init(stage) {
     { const S = W.S, f = S && frogs[S.cur]; marker.visible = !!f && !S.over;   // 目前輪到的玩家頭上有旋轉的箭頭與光暈
       if (marker.visible) { marker.position.set(f.position.x, f.position.y + 1.3 + Math.sin(t * 4) * .08, f.position.z); marker.rotation.y = t * 2; const c = COL[S.cur]; arrow.material.color.set(c); mglow.material.color.set(c); } }
     if (diceRig.visible && !W.busy) { dice.rotation.set(.5 + Math.sin(t) * .1, t * .5, .2); diceRig.position.y = -.1 + Math.sin(t * 2) * .05; }
-    W.onFrame.forEach(f => f(t, dt)); R.render(scene, cam); requestAnimationFrame(loop);
+    anim.forEach(f => f(t, dt)); W.onFrame.forEach(f => f(t, dt)); R.render(scene, cam); requestAnimationFrame(loop);
   })(t0);
   W.fit(); look.copy(goal.l); cam.position.copy(goal.p);
   return W;

@@ -13,7 +13,7 @@ brain-frog/
 ├─ render.yaml       Render 部署設定
 ├─ templates/index.html
 ├─ static/css/style.css
-├─ static/js/        main.js ui.js api.js scene3d.js fx.js cam.js
+├─ static/js/        main.js ui.js api.js scene3d.js fx.js cam.js tense.js(30 秒倒數特效與音效)
 ├─ data/             questions.json(自行放入,可選)
 └─ tests/            test_basic.py(單元)、e2e_3d_mock.py(瀏覽器流程)
 ```
@@ -41,12 +41,26 @@ Three.js 由 cdn.jsdelivr.net 載入,**第一次需要連網**。若 3D 無法�
 3. **一定要 `--workers 1`**:遊戲狀態存在程式記憶體中,多個 worker 會互相看不到對方的遊戲。
    服務重啟或休眠後進行中的遊戲會消失,畫面會提示重新開局。
 
+## 遊戲規則(V6 更新)
+
+- 答對:**未使用提示 +2 分,使用提示 +1 分**。每題都有一次提示(不再有「提示卡」數量限制)。
+- 每題 **30 秒**;卡牌演出結束才開始計時。最後 10 秒紅色暈邊脈動、最後 5 秒加上畫面震動、數字放大、滴答與心跳音效;時間到視同答錯(不扣分、題目放回該格)。
+- 倒退(命運卡)越過起點後,重新通過起點**不重複加 5 分**;倒退剛好停在起點也不加分。
+- 擲骰階段按 **Enter** 直接擲骰;作答時 Enter 送出答案(空白不送出)。
+- 每局從題庫隨機抽題(時間制 75 題、題庫抽完制 40 題),某格題目用完時自動從別格補一張,不會再「走到題目卻沒反應」。
+
+## 連線玩(每人一台裝置)
+
+開局視窗選「連線玩」→ 取得 5 碼房間代碼與邀請連結 → 朋友開連結或按「加入朋友的房間」輸入代碼、選組別。
+只有輪到的那組能操作,其他人即時看到同一局的動畫與倒數。沒人加入的組別由房主代操作;房主可隨時「結束並結算」。
+同一個 Wi-Fi 自己架:`set HOST=0.0.0.0` 後 `python app.py`,朋友連 `http://你的電腦IP:5000`。部署在 Render 時直接用網址即可。
+
 ## 自訂題庫
 
-把原本的題目放進 `data/questions.json`(至少 10 題,否則會退回內建題庫):
+內建約 94 題、7 種類型。要換成自己的題庫,放進 `data/questions.json`(至少 10 題,否則退回內建題庫;`cat` 類型與 `hint` 可省略):
 
 ```json
-[{"text": "什麼東西越洗越髒？", "answers": ["水"], "hint": "每天都在用"}]
+[{"cat": "文字遊戲", "text": "什麼東西越洗越髒？", "answers": ["水"], "hint": "每天都在用"}]
 ```
 
 判定規則:去空白、轉小寫後完全相同,或答案 ≥ 2 個字且被玩家答案包含,即答對。
@@ -56,7 +70,8 @@ Three.js 由 cdn.jsdelivr.net 載入,**第一次需要連網**。若 3D 無法�
 ```bash
 python -m unittest discover -s tests -v          # 引擎 + API
 python app.py &                                  # 先啟動伺服器
-python tests/e2e_3d_mock.py                      # 瀏覽器流程(需 playwright + chromium)
+python tests/e2e_3d_mock.py                      # 瀏覽器流程(假 Three.js,需 playwright + chromium)
+# 真實 WebGL 版:見 tests/e2e_webgl.mjs 開頭說明
 ```
 
 網址加 `?dice=3,3,6,6&seed=1` 可固定骰子與亂數(測試用,正式遊玩不要帶)。

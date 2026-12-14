@@ -16,7 +16,7 @@ export function attachCamera(W, D) {
     toggleLow() {
       W.low = !W.low;
       W.R.setPixelRatio(W.low ? 1 : Math.min(devicePixelRatio || 1, 2));
-      W.dust.visible = !W.low; W.fit();
+      W.dust.visible = !W.low; (W.petals || []).forEach(p => { p.visible = !W.low; }); W.fit();
       return W.low;
     },
   };

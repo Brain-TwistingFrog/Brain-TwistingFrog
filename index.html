@@ -9,6 +9,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
 <body>
+<div id="bg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <h1><span class="fr">🐸</span> 腦筋急轉蛙</h1>
 <div id="app">
   <div id="stage">
@@ -19,14 +20,18 @@
       <button id="au" class="g">自動運鏡：開</button>
       <button id="sk" class="g">跳過動畫</button>
       <button id="lp" class="g">省電模式：關</button>
+      <button id="sn" class="g">音效：開</button>
     </div>
     <div id="hud"></div>
+    <div id="tv"></div>
+    <div id="qt" hidden><span id="qt-w"></span><b id="qt-n">30</b><i><u id="qt-b"></u></i></div>
     <div id="banner"></div>
     <div id="sig"></div>
     <div id="qfx"></div>
   </div>
   <div id="side">
     <div id="tm"></div>
+    <div id="rm"></div>
     <div id="pl"></div>
     <div id="ph"></div>
     <div id="err" role="alert"></div>
