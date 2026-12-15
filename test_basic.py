@@ -196,7 +196,7 @@ class ApiTests(unittest.TestCase):
 
     def test_page_and_static(self):
         self.assertEqual(self.c.get("/").status_code, 200)
-        for f in ("js/main.js", "js/api.js", "js/cam.js", "js/ui.js", "js/fx.js", "js/tense.js", "js/scene3d.js", "css/style.css"):
+        for f in ("js/main.js", "js/api.js", "js/cam.js", "js/ui.js", "js/fx.js", "js/tense.js", "js/audio.js", "js/scene3d.js", "css/style.css"):
             self.assertEqual(self.c.get("/static/" + f).status_code, 200, f)
 
     def test_flow(self):
