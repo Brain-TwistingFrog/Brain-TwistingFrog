@@ -54,9 +54,11 @@ export function createDirector(W) {
   // 全螢幕影片式大字:放大衝擊進場、放射光芒、擴散衝擊波;失敗與時間到另外加整個畫面的震動
   const CINE = { ok: '#2fbf6a', bad: '#e5483f', time: '#ff2d2d', lap: '#ffb81c', chance: '#1f9e57', fate: '#c62828', win: '#ffb81c' };
   let cineTok = 0;
-  function cine(kind, text, sub = '', ms = 1300) {
+  function cine(kind, text, sub = '', ms = 1300, ans = '') {
     if (skipping) return; const c = $('cine'), my = ++cineTok;
-    c.className = ''; c.style.setProperty('--cc', CINE[kind] || '#ffb81c'); c.style.setProperty('--ms', ms + 'ms'); $('cine-t').textContent = text; $('cine-s').textContent = sub; void c.offsetWidth; c.className = 'show ' + kind;
+    c.className = ''; c.style.setProperty('--cc', CINE[kind] || '#ffb81c'); c.style.setProperty('--ms', ms + 'ms'); $('cine-t').textContent = text; const cs = $('cine-s'); cs.textContent = sub;
+    if (ans) { const box = document.createElement('div'), lb = document.createElement('span'), an = document.createElement('b'); box.className = 'ans'; lb.textContent = '✔ 正確答案'; an.textContent = ans; box.append(lb, an); cs.append(box); }   // 正確答案用醒目的黑底黃字卡片
+    void c.offsetWidth; c.className = 'show ' + kind;
     if (kind === 'bad' || kind === 'time' || kind === 'win') { document.body.classList.add('quake'); setTimeout(() => document.body.classList.remove('quake'), 650); }
     setTimeout(() => { if (my === cineTok) c.className = ''; }, ms + 50);
   }
@@ -140,8 +142,8 @@ export function createDirector(W) {
   }
   async function answerEvent(e) {
     const q = $('qfx'); q.className = ''; snd(e.ok ? 'ok' : e.timeout ? 'buzz' : 'bad'); flash(e.ok ? 'ok' : 'bad'); if (!e.ok) shake();
-    cine(e.ok ? 'ok' : e.timeout ? 'time' : 'bad', e.ok ? '答對！' : e.timeout ? '時間到！' : '答錯了', `正確答案：${e.answer || ''}`, e.ok ? 1700 : 2300); const s = sign(e.ok, e.timeout); if (e.ok && !skipping) { const fp = W.frogPos(W.S.cur, frogs()[W.S.cur].userData.at); W.burst(fp, '#ffe66d', 36); W.pulse(fp, '#ffe66d'); }
-    await wait(e.ok ? 750 : 1500);      // 答錯時多停一下,讓玩家看清楚正確答案
+    cine(e.ok ? 'ok' : e.timeout ? 'time' : 'bad', e.ok ? '答對！' : e.timeout ? '時間到！' : '答錯了', e.ok ? '' : '不扣分，換下一位', e.ok ? 2000 : 2600, e.answer || ''); const s = sign(e.ok, e.timeout); if (e.ok && !skipping) { const fp = W.frogPos(W.S.cur, frogs()[W.S.cur].userData.at); W.burst(fp, '#ffe66d', 36); W.pulse(fp, '#ffe66d'); }
+    await wait(e.ok ? 1100 : 1800);      // 答錯時多停一下,讓玩家看清楚正確答案
     await cardAway(e.ok ? W.frogPos(W.S.cur, frogs()[W.S.cur].userData.at) : W.deck.q[e.tile].position); await s;      // 答對收走、答錯放回該格底部
     W.home();
   }

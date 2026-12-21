@@ -58,7 +58,7 @@ export function renderRoom(S, code) {
   if (!S || !S.online || !code) { r.innerHTML = ''; return; }
   r.innerHTML = `🔗 房間代碼 <b class="code">${esc(code)}</b><button class="g" data-a="copy">複製邀請連結</button>`;
 }
-export function renderLog(lines) { $('lg').innerHTML = lines.map(l => `<div>${esc(l)}</div>`).join(''); }
+export function renderLog(lines) { $('lg').innerHTML = lines.map(l => `<div${l.includes('正確答案') || l.includes('答案：') ? ' class="al"' : ''}>${esc(l)}</div>`).join(''); }
 export const showError = t => { $('err').textContent = t || ''; };
 
 // ── 開局視窗(本機輪流 / 連線)與加入房間視窗
