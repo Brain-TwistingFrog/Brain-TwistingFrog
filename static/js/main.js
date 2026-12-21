@@ -49,7 +49,7 @@ function summarize(events) {
     if (e.t === 'roll') mid = { dice: e.d };
     else if (e.t === 'card') mid = { ...mid, card: { kind: e.kind, text: e.text }, result: null };
     else if (e.t === 'question') mid = { ...mid, card: { kind: 'question', text: e.text }, result: null };
-    else if (e.t === 'answer') mid = { ...mid, result: { ok: e.ok, msg: e.ok ? '✅ 回答正確' : e.timeout ? '⏰ 時間到' : '❌ 回答錯誤' } };
+    else if (e.t === 'answer') mid = { ...mid, result: { ok: e.ok, msg: (e.ok ? '✅ 回答正確' : e.timeout ? '⏰ 時間到' : '❌ 回答錯誤') + (e.answer ? `｜正確答案：${e.answer}` : '') } };
   }
 }
 // 題目卡演出結束、可以作答了,才通知伺服器開始 30 秒倒數(動畫時間不算在思考時間裡)

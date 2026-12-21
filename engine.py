@@ -226,8 +226,9 @@ def _wrong(g, ev, timeout=False):
     p = g["P"][g["cur"]]
     g["decks"][pos].append(q)
     p["why"] = "時間到 不扣分" if timeout else "答錯 不扣分"
-    msg = "⏰ 時間到！不扣分，題目卡放回該格底部" if timeout else "❌ 回答錯誤，不扣分，題目卡放回該格底部"
-    ev.append(E("answer", msg, ok=False, tile=pos, timeout=timeout))
+    ans = q["answers"][0]
+    msg = f"⏰ 時間到！正確答案：{ans}（不扣分，題目卡放回該格底部）" if timeout else f"❌ 回答錯誤！正確答案：{ans}（不扣分，題目卡放回該格底部）"
+    ev.append(E("answer", msg, ok=False, tile=pos, timeout=timeout, answer=ans))
     _close_question(g)
     _after_tile(g, ev)
 
@@ -266,7 +267,7 @@ def apply_action(g, d):
             _wrong(g, ev, timeout=True)
         elif judge(d.get("answer", ""), q):
             n = SCORE_HINT if g["hint_used"] else SCORE_NO_HINT
-            ev.append(E("answer", f"✅ 回答正確！答案：{q['answers'][0]}", ok=True, tile=pos))
+            ev.append(E("answer", f"✅ 回答正確！答案：{q['answers'][0]}", ok=True, tile=pos, answer=q["answers"][0]))
             _add(g, ev, g["cur"], n, f"答對 +{n}（{'有用提示' if g['hint_used'] else '未用提示'}）")
             _close_question(g)
             _after_tile(g, ev)

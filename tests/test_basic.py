@@ -111,6 +111,17 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(g["P"][0]["score"], 0)              # 不扣分
         self.assertEqual(g["cur"], 1)                        # 換下一位
 
+    def test_answer_is_revealed_on_correct_wrong_and_timeout(self):
+        for kind in ("ok", "wrong", "timeout"):
+            g = game(dice=[1])
+            act(g, type="roll"); act(g, type="ready")
+            if kind == "timeout":
+                g["qdl"] = engine.time.time() - 5
+            ev = act(g, type="answer", answer="答案" if kind == "ok" else "亂答")
+            a = [e for e in ev if e["t"] == "answer"][0]
+            self.assertEqual(a["answer"], "答案", kind)
+            self.assertIn("答案", a["msg"], kind)
+
     def test_late_answer_is_rejected(self):
         g = game(dice=[1])
         act(g, type="roll"); act(g, type="ready")

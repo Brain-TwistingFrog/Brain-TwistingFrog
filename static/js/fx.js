@@ -140,8 +140,8 @@ export function createDirector(W) {
   }
   async function answerEvent(e) {
     const q = $('qfx'); q.className = ''; snd(e.ok ? 'ok' : e.timeout ? 'buzz' : 'bad'); flash(e.ok ? 'ok' : 'bad'); if (!e.ok) shake();
-    cine(e.ok ? 'ok' : e.timeout ? 'time' : 'bad', e.ok ? '答對！' : e.timeout ? '時間到！' : '答錯了', e.ok ? (e.msg.split('答案：')[1] || '') : '不扣分，換下一位', 1500); const s = sign(e.ok, e.timeout); if (e.ok && !skipping) { const fp = W.frogPos(W.S.cur, frogs()[W.S.cur].userData.at); W.burst(fp, '#ffe66d', 36); W.pulse(fp, '#ffe66d'); }
-    await wait(750);
+    cine(e.ok ? 'ok' : e.timeout ? 'time' : 'bad', e.ok ? '答對！' : e.timeout ? '時間到！' : '答錯了', `正確答案：${e.answer || ''}`, e.ok ? 1700 : 2300); const s = sign(e.ok, e.timeout); if (e.ok && !skipping) { const fp = W.frogPos(W.S.cur, frogs()[W.S.cur].userData.at); W.burst(fp, '#ffe66d', 36); W.pulse(fp, '#ffe66d'); }
+    await wait(e.ok ? 750 : 1500);      // 答錯時多停一下,讓玩家看清楚正確答案
     await cardAway(e.ok ? W.frogPos(W.S.cur, frogs()[W.S.cur].userData.at) : W.deck.q[e.tile].position); await s;      // 答對收走、答錯放回該格底部
     W.home();
   }

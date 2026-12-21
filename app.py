@@ -20,7 +20,7 @@ from engine import RuleError
 
 app = Flask(__name__)
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0     # 靜態檔不快取,避免更新後瀏覽器還在用舊版
-VERSION = "V8"
+VERSION = "V8.1"
 
 
 @app.after_request
